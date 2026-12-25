@@ -1,0 +1,26 @@
+# Virtual environment
+.venv/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Packaging & build outputs
+build/
+dist/
+*.egg-info/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# GitHub Pages staging directory
+_site/
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
