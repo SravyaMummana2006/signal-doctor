@@ -33,7 +33,9 @@ def test_cli_valid_cf32_le(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
 
     assert exit_code == 0
     assert captured.err == ""
-    assert captured.out == "Samples: 3\nSample rate: 4.0 Hz\nDuration: 0.75 s\n"
+    assert captured.out.startswith("Samples: 3\nSample rate: 4.0 Hz\nDuration: 0.75 s\n")
+    assert "Clipping: can't tell" in captured.out
+    assert "DC offset: can't tell" in captured.out
 
 
 def test_cli_valid_ci16_le_via_data_path(
@@ -49,7 +51,32 @@ def test_cli_valid_ci16_le_via_data_path(
 
     assert exit_code == 0
     assert captured.err == ""
-    assert captured.out == "Samples: 2\nSample rate: 10.0 Hz\nDuration: 0.2 s\n"
+    assert captured.out.startswith("Samples: 2\nSample rate: 10.0 Hz\nDuration: 0.2 s\n")
+    assert "Clipping: can't tell" in captured.out
+    assert "DC offset: can't tell" in captured.out
+
+
+def test_cli_reports_detected_faults_and_fixes(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+):
+    from signal_doctor.samples import generate_sample_sigmf
+
+    meta_text, data_bytes = generate_sample_sigmf("clipped")
+    meta_path = tmp_path / "clipped.sigmf-meta"
+    data_path = tmp_path / "clipped.sigmf-data"
+    meta_path.write_text(meta_text, encoding="utf-8")
+    data_path.write_bytes(data_bytes)
+
+    exit_code = main([str(meta_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.err == ""
+    assert "Samples: 4096" in captured.out
+    assert "Clipping: detected" in captured.out
+    assert "Fix: Lower receiver gain" in captured.out
+    assert "DC offset: not detected" in captured.out
 
 
 def test_cli_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):

@@ -3,13 +3,14 @@
 import argparse
 import sys
 
+from signal_doctor.checks import detect_clipping, detect_dc_offset
 from signal_doctor.reader import read_sigmf
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="signal-doctor",
-        description="Read a SigMF radio recording and print basic summary info.",
+        description="Read a SigMF radio recording and run basic fault checks.",
     )
     parser.add_argument(
         "file",
@@ -26,4 +27,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Samples: {recording.sample_count}")
     print(f"Sample rate: {recording.sample_rate} Hz")
     print(f"Duration: {recording.duration} s")
+
+    for result in (
+        detect_clipping(recording.samples),
+        detect_dc_offset(recording.samples),
+    ):
+        title = "Clipping" if result.name == "clipping" else "DC offset"
+        print(f"{title}: {result.label} ({result.measured})")
+        if result.fix:
+            print(f"  Fix: {result.fix}")
+
     return 0
