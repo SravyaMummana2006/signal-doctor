@@ -51,7 +51,7 @@ jobs:
           rm -rf _site
           mkdir -p _site/signal_doctor
           cp -r web/. _site/
-          cp src/signal_doctor/__init__.py src/signal_doctor/reader.py src/signal_doctor/samples.py _site/signal_doctor/
+          cp src/signal_doctor/__init__.py src/signal_doctor/reader.py src/signal_doctor/samples.py src/signal_doctor/checks.py _site/signal_doctor/
           ls -la _site _site/signal_doctor
 
       - name: Upload Pages artifact
