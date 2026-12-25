@@ -3,43 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Signal Doctor — SigMF Reader</title>
+  <title>Signal Doctor</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f6f7f9;
-      --surface: #ffffff;
-      --text: #16181d;
-      --muted: #4b5563;
-      --border: #6b7280;
-      --subtle-border: #d1d5db;
-      --accent: #0b57d0;
-      --accent-text: #ffffff;
-      --error-bg: #fef2f2;
-      --error-border: #b91c1c;
-      --error-text: #991b1b;
-      --ok-bg: #f0fdf4;
-      --ok-border: #15803d;
-      --ok-text: #166534;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #111318;
-        --surface: #1b1f27;
-        --text: #f3f4f6;
-        --muted: #cbd5e1;
-        --border: #94a3b8;
-        --subtle-border: #334155;
-        --accent: #60a5fa;
-        --accent-text: #0f172a;
-        --error-bg: #2a1215;
-        --error-border: #f87171;
-        --error-text: #fecaca;
-        --ok-bg: #0f2419;
-        --ok-border: #4ade80;
-        --ok-text: #bbf7d0;
-      }
+      color-scheme: dark;
+      --bg: #060b18;
+      --surface: #0e162b;
+      --canvas-bg: #0f182e;
+      --button-bg: #0d1527;
+      --button-hover: #14203b;
+      --border: #1d2a45;
+      --active-bg: #0b2434;
+      --active-border: #67e8f9;
+      --active-text: #86f2ff;
+      --text: #e6edf7;
+      --muted: #8294b0;
+      --trace-i: #38bdf8;
+      --trace-q: #f59e0b;
+      --error-bg: #261218;
+      --error-border: #f87171;
+      --error-text: #fecaca;
+      --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
     *,
@@ -50,256 +35,861 @@
 
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      min-block-size: 100svh;
+      font-family: var(--sans);
       font-size: 1rem;
-      line-height: 1.5;
+      line-height: 1.45;
       background: var(--bg);
       color: var(--text);
     }
 
     main {
-      max-inline-size: 40rem;
+      max-inline-size: 70rem;
       margin-inline: auto;
-      padding: 2rem 1.25rem;
+      padding: 1.75rem 1.5rem 2.25rem;
     }
 
-    h1 {
-      margin-block: 0 0.25rem;
-      font-size: 1.75rem;
-      line-height: 1.2;
+    .sr-only {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
     }
 
-    .subtitle {
-      margin-block: 0 1.5rem;
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-block-end: 1.1rem;
+      font-size: 0.85rem;
       color: var(--muted);
     }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--subtle-border);
-      border-radius: 0.5rem;
-      padding: 1.25rem;
-      margin-block-end: 1.25rem;
-    }
-
-    .loading-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .loading-panel[hidden] {
+    .status-strip[hidden] {
       display: none;
     }
 
-    progress {
+    .status-strip progress {
+      inline-size: 9rem;
+      block-size: 0.45rem;
+      accent-color: var(--active-border);
+    }
+
+    .error-banner {
+      margin-block-end: 1.25rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--error-border);
+      border-inline-start-width: 3px;
+      border-radius: 0.25rem;
+      background: var(--error-bg);
+      color: var(--error-text);
+      font-size: 0.92rem;
+    }
+
+    .error-banner[hidden] {
+      display: none;
+    }
+
+    .error-banner strong {
+      font-weight: 600;
+    }
+
+    .bench {
+      display: grid;
+      grid-template-columns: 12.75rem minmax(20rem, 34rem) 14.5rem;
+      grid-template-areas:
+        "samples plot info"
+        "upload  plot info";
+      grid-template-rows: auto 1fr;
+      justify-content: center;
+      gap: 1.5rem 2.5rem;
+      align-items: start;
+    }
+
+    .samples-section {
+      grid-area: samples;
+    }
+
+    .upload-section {
+      grid-area: upload;
+    }
+
+    .plot-section {
+      grid-area: plot;
+    }
+
+    .info-section {
+      grid-area: info;
+    }
+
+    h2 {
+      margin: 0 0 0.85rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text);
+    }
+
+    .sample-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .sample-btn {
       inline-size: 100%;
-      block-size: 0.75rem;
+      min-block-size: 46px;
+      padding: 0.6rem 0.85rem;
+      text-align: start;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--button-bg);
+      border: 1px solid var(--border);
+      border-radius: 0.2rem;
+      cursor: pointer;
+    }
+
+    .sample-btn:hover {
+      background: var(--button-hover);
+    }
+
+    .sample-btn[aria-pressed="true"] {
+      color: var(--active-text);
+      background: var(--active-bg);
+      border-color: var(--active-border);
+      box-shadow: inset 0 0 0 0.5px rgba(103, 232, 249, 0.35);
+    }
+
+    .upload-section {
+      margin-block-start: 0.75rem;
     }
 
     .field {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
-      margin-block-end: 1rem;
+      gap: 0.3rem;
+      margin-block-end: 0.8rem;
     }
 
-    label {
-      font-weight: 600;
+    .field label {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text);
     }
 
     input[type="file"] {
+      inline-size: 100%;
+      min-block-size: 32px;
       font: inherit;
-      font-size: max(1rem, 1em);
-      min-block-size: 48px;
-      padding: 0.6rem;
-      border: 1px solid var(--border);
-      border-radius: 0.375rem;
-      background: var(--surface);
-      color: var(--text);
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: transparent;
+      border: 0;
+      padding: 0;
     }
 
-    input[type="file"][aria-invalid="true"] {
-      border-color: var(--error-border);
-      border-width: 2px;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-block-start: 0.5rem;
-    }
-
-    button {
+    input[type="file"]::file-selector-button {
+      margin-inline-end: 0.45rem;
+      padding: 0.28rem 0.55rem;
       font: inherit;
-      font-size: max(1rem, 1em);
-      font-weight: 600;
-      min-block-size: 48px;
-      padding: 0.6rem 1.1rem;
-      border-radius: 0.375rem;
-      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: #f8fafc;
+      background: #4b5563;
+      border: 1px solid #64748b;
+      border-radius: 0.15rem;
       cursor: pointer;
     }
 
-    button[type="submit"] {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
+    input[type="file"]::file-selector-button:hover {
+      background: #5b6678;
     }
 
-    button[type="button"] {
-      background: var(--surface);
+    input[type="file"][aria-invalid="true"] {
+      outline: 2px solid var(--error-border);
+      outline-offset: 3px;
+      border-radius: 0.15rem;
+    }
+
+    .read-btn {
+      inline-size: 100%;
+      min-block-size: 44px;
+      margin-block-start: 0.25rem;
+      padding: 0.6rem 0.85rem;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
       color: var(--text);
+      background: var(--button-bg);
+      border: 1px solid var(--border);
+      border-radius: 0.2rem;
+      cursor: pointer;
+      text-align: start;
     }
 
-    :where(input, button):focus-visible {
-      outline: 3px solid var(--accent);
+    .read-btn:hover {
+      background: var(--button-hover);
+    }
+
+    :where(button, input):focus-visible {
+      outline: 2px solid var(--active-border);
       outline-offset: 2px;
     }
 
-    @media (pointer: coarse) {
-      input[type="file"],
-      button {
-        min-block-size: 52px;
-      }
+    .plot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      margin-block-end: 0.85rem;
     }
 
-    .message {
-      border-radius: 0.5rem;
-      padding: 1rem 1.25rem;
-      border: 1px solid transparent;
-    }
-
-    .message[hidden] {
-      display: none;
-    }
-
-    .message.error {
-      background: var(--error-bg);
-      border-color: var(--error-border);
-      color: var(--error-text);
-    }
-
-    .message.result {
-      background: var(--ok-bg);
-      border-color: var(--ok-border);
-      color: var(--ok-text);
-    }
-
-    .message h2 {
-      margin-block: 0 0.5rem;
-      font-size: 1.125rem;
-    }
-
-    dl {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 0.35rem 1rem;
+    .plot-header h2 {
       margin: 0;
     }
 
-    dt {
-      font-weight: 600;
-    }
-
-    dd {
-      margin: 0;
+    .scale-label {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
+    }
+
+    .constellation-frame {
+      inline-size: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--canvas-bg);
+      border: 1px solid #16223c;
+      border-radius: 0.12rem;
+      overflow: hidden;
+    }
+
+    .constellation-frame canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+    }
+
+    .waveform-frame {
+      inline-size: 100%;
+      block-size: 86px;
+      margin-block-start: 0.9rem;
+      background: var(--canvas-bg);
+      border: 1px solid #16223c;
+      border-radius: 0.12rem;
+      overflow: hidden;
+    }
+
+    .waveform-frame canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+    }
+
+    .plot-meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      margin-block-start: 0.45rem;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .swatch {
+      inline-size: 0.75rem;
+      block-size: 2px;
+      display: inline-block;
+    }
+
+    .swatch.i {
+      background: var(--trace-i);
+    }
+
+    .swatch.q {
+      background: var(--trace-q);
+    }
+
+    .meaning-text {
+      margin: 0 0 1.65rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--muted);
+      min-block-size: 2.75rem;
+    }
+
+    .readouts {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      margin: 0;
+    }
+
+    .readout dt {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-block-end: 0.2rem;
+    }
+
+    .readout dd {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 1.2rem;
+      font-weight: 500;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .source-note {
+      margin: 1.4rem 0 0;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    @media (max-width: 860px) {
+      main {
+        padding: 1rem 0.9rem 1.75rem;
+      }
+
+      .bench {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "samples"
+          "plot"
+          "info"
+          "upload";
+        grid-template-rows: auto;
+        gap: 1.25rem;
+      }
+
+      .sample-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.45rem;
+      }
+
+      .sample-btn {
+        min-block-size: 46px;
+        padding: 0.5rem 0.4rem;
+        text-align: center;
+        font-size: 0.84rem;
+      }
+
+      .waveform-frame {
+        block-size: 76px;
+      }
+
+      .meaning-text {
+        min-block-size: 0;
+        margin-block-end: 1.1rem;
+      }
+
+      .readouts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+
+      .readout dd {
+        font-size: 1.02rem;
+      }
+
+      .upload-section {
+        margin-block-start: 0.25rem;
+        padding-block-start: 1rem;
+        border-block-start: 1px solid var(--border);
+      }
+
+      input[type="file"],
+      input[type="file"]::file-selector-button {
+        font-size: 0.9rem;
+      }
+
+      .read-btn {
+        min-block-size: 48px;
+        text-align: center;
+      }
     }
   </style>
 </head>
 <body>
   <main>
-    <h1>Signal Doctor</h1>
-    <p class="subtitle">
-      Read a single-channel SigMF recording (<code>cf32_le</code> or <code>ci16_le</code>)
-      entirely in your browser using Python and NumPy.
-    </p>
+    <h1 class="sr-only">Signal Doctor</h1>
 
-    <section id="loading-panel" class="card loading-panel" aria-label="Runtime status">
-      <p id="loading-text">Loading Python runtime (Pyodide v314.0.8) and NumPy&hellip;</p>
+    <div id="loading-panel" class="status-strip" aria-label="Runtime status">
       <progress id="loading-progress" aria-label="Loading Python runtime"></progress>
-    </section>
-
-    <form id="sigmf-form" class="card" novalidate aria-labelledby="form-heading">
-      <h2 id="form-heading" style="margin-block: 0 1rem; font-size: 1.125rem;">Load a SigMF recording</h2>
-
-      <div class="field">
-        <label for="meta-file">Metadata file (.sigmf-meta)</label>
-        <input id="meta-file" name="meta-file" type="file" accept=".sigmf-meta,application/json">
-      </div>
-
-      <div class="field">
-        <label for="data-file">Data file (.sigmf-data)</label>
-        <input id="data-file" name="data-file" type="file" accept=".sigmf-data,application/octet-stream">
-      </div>
-
-      <div class="actions">
-        <button id="read-btn" type="submit">Read recording</button>
-        <button id="sample-btn" type="button">Try a sample</button>
-      </div>
-    </form>
-
-    <div id="error-box" class="message error" role="alert" hidden>
-      <h2>Error</h2>
-      <p id="error-text" style="margin: 0;"></p>
+      <span id="loading-text">Loading Python runtime (Pyodide v314.0.8) and NumPy&hellip;</span>
     </div>
 
-    <div id="result-box" class="message result" role="status" aria-live="polite" hidden>
-      <h2 id="result-heading">Recording summary</h2>
-      <dl>
-        <dt>Samples</dt>
-        <dd id="out-samples"></dd>
-        <dt>Sample rate</dt>
-        <dd id="out-rate"></dd>
-        <dt>Duration</dt>
-        <dd id="out-duration"></dd>
-      </dl>
+    <div id="error-box" class="error-banner" role="alert" hidden>
+      <strong>Error:</strong> <span id="error-text"></span>
+    </div>
+
+    <div class="bench">
+      <section class="samples-section" aria-labelledby="samples-heading">
+        <h2 id="samples-heading">Sample signals</h2>
+        <div class="sample-list">
+          <button type="button" class="sample-btn" data-sample="clean_qpsk" aria-pressed="true">Clean QPSK</button>
+          <button type="button" class="sample-btn" data-sample="clipped" aria-pressed="false">Clipped</button>
+          <button type="button" class="sample-btn" data-sample="dc_offset" aria-pressed="false">DC offset</button>
+        </div>
+      </section>
+
+      <section class="upload-section" aria-labelledby="upload-heading">
+        <h2 id="upload-heading">Your recording</h2>
+        <form id="sigmf-form" novalidate>
+          <div class="field">
+            <label for="meta-file">.sigmf-meta</label>
+            <input id="meta-file" name="meta-file" type="file" accept=".sigmf-meta,application/json">
+          </div>
+          <div class="field">
+            <label for="data-file">.sigmf-data</label>
+            <input id="data-file" name="data-file" type="file" accept=".sigmf-data,application/octet-stream">
+          </div>
+          <button id="read-btn" class="read-btn" type="submit">Read recording</button>
+        </form>
+      </section>
+
+      <section class="plot-section" aria-labelledby="plot-heading">
+        <div class="plot-header">
+          <h2 id="plot-heading">Constellation</h2>
+          <span id="scale-label" class="scale-label">Scale: &mdash;</span>
+        </div>
+
+        <div class="constellation-frame">
+          <canvas id="constellation" aria-label="I/Q constellation plot"></canvas>
+        </div>
+
+        <div class="waveform-frame">
+          <canvas id="waveform" aria-label="I and Q waveform over time"></canvas>
+        </div>
+
+        <div class="plot-meta">
+          <span class="legend">
+            <span class="legend-item"><span class="swatch i" aria-hidden="true"></span>I</span>
+            <span class="legend-item"><span class="swatch q" aria-hidden="true"></span>Q</span>
+          </span>
+          <span id="downsample-note"></span>
+        </div>
+      </section>
+
+      <aside class="info-section" aria-labelledby="info-heading">
+        <h2 id="info-heading">What this shape means</h2>
+        <p id="meaning-text" class="meaning-text" role="status" aria-live="polite">
+          Waiting for Python runtime to load sample data.
+        </p>
+
+        <dl class="readouts">
+          <div class="readout">
+            <dt>Samples</dt>
+            <dd id="out-samples">&mdash;</dd>
+          </div>
+          <div class="readout">
+            <dt>Sample rate</dt>
+            <dd id="out-rate">&mdash;</dd>
+          </div>
+          <div class="readout">
+            <dt>Duration</dt>
+            <dd id="out-duration">&mdash;</dd>
+          </div>
+        </dl>
+
+        <p id="source-note" class="source-note"></p>
+      </aside>
     </div>
   </main>
 
   <script>
     const PYODIDE_VERSION = "v314.0.8";
     const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`;
+    const MAX_CONSTELLATION_POINTS = 16384;
+
+    const SAMPLE_DESCRIPTIONS = {
+      clean_qpsk: "Four tight clusters centered around the origin. Each cluster is one QPSK symbol.",
+      clipped: "Outer edges of the clusters flatten against straight walls where I or Q hit the amplitude limit.",
+      dc_offset: "The whole constellation shifts away from the origin crosshair due to a constant I/Q bias.",
+    };
 
     const loadingPanel = document.getElementById("loading-panel");
     const loadingText = document.getElementById("loading-text");
+    const errorBox = document.getElementById("error-box");
+    const errorText = document.getElementById("error-text");
     const form = document.getElementById("sigmf-form");
     const metaInput = document.getElementById("meta-file");
     const dataInput = document.getElementById("data-file");
-    const errorBox = document.getElementById("error-box");
-    const errorText = document.getElementById("error-text");
-    const resultBox = document.getElementById("result-box");
-    const resultHeading = document.getElementById("result-heading");
+    const sampleButtons = Array.from(document.querySelectorAll(".sample-btn"));
+    const constellationCanvas = document.getElementById("constellation");
+    const waveformCanvas = document.getElementById("waveform");
+    const scaleLabel = document.getElementById("scale-label");
+    const downsampleNote = document.getElementById("downsample-note");
+    const meaningText = document.getElementById("meaning-text");
     const outSamples = document.getElementById("out-samples");
     const outRate = document.getElementById("out-rate");
     const outDuration = document.getElementById("out-duration");
+    const sourceNote = document.getElementById("source-note");
 
-    let runReader = null;
+    let readUploadFn = null;
+    let readSampleFn = null;
     let runtimeError = null;
+    let currentPlotData = null;
 
-    function clearMessages() {
+    function clearError() {
       errorBox.hidden = true;
       errorText.textContent = "";
-      resultBox.hidden = true;
       metaInput.removeAttribute("aria-invalid");
       dataInput.removeAttribute("aria-invalid");
     }
 
     function showError(message) {
-      resultBox.hidden = true;
       errorText.textContent = message;
       errorBox.hidden = false;
     }
 
-    function showResult(summary, label) {
-      errorBox.hidden = true;
-      resultHeading.textContent = label;
-      outSamples.textContent = String(summary.sample_count);
-      outRate.textContent = `${summary.sample_rate} Hz`;
-      outDuration.textContent = `${summary.duration} s`;
-      resultBox.hidden = false;
+    function setActiveSampleButton(activeName) {
+      for (const btn of sampleButtons) {
+        btn.setAttribute("aria-pressed", btn.dataset.sample === activeName ? "true" : "false");
+      }
+    }
+
+    function formatRate(hz) {
+      if (hz >= 1e6) {
+        return `${Number((hz / 1e6).toPrecision(4))} MHz`;
+      }
+      if (hz >= 1e3) {
+        return `${Number((hz / 1e3).toPrecision(4))} kHz`;
+      }
+      return `${Number(hz.toPrecision(5))} Hz`;
+    }
+
+    function formatDuration(seconds) {
+      if (seconds >= 1) {
+        return `${Number(seconds.toPrecision(4))} s`;
+      }
+      if (seconds >= 1e-3) {
+        return `${Number((seconds * 1e3).toPrecision(4))} ms`;
+      }
+      return `${Number((seconds * 1e6).toPrecision(4))} \u00b5s`;
+    }
+
+    function formatScale(val) {
+      if (val >= 100) return val.toFixed(0);
+      if (val >= 10) return val.toFixed(1);
+      if (val >= 0.1) return val.toFixed(2);
+      return val.toExponential(2);
+    }
+
+    function computeScale(iq) {
+      let maxAbs = 0;
+      for (let i = 0; i < iq.length; i++) {
+        const a = Math.abs(iq[i]);
+        if (a > maxAbs) maxAbs = a;
+      }
+      if (maxAbs === 0) return 1.0;
+      return maxAbs * 1.18;
+    }
+
+    function sizeCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = Math.max(1, Math.round(rect.width));
+      const cssH = Math.max(1, Math.round(rect.height));
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: cssW, h: cssH };
+    }
+
+    function drawConstellation(data) {
+      const { ctx, w, h } = sizeCanvas(constellationCanvas);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0f182e";
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = Math.min(w, h) * 0.425;
+
+      // Concentric polar rings
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.lineWidth = 1;
+      for (const frac of [0.33, 0.66, 1.0]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * frac, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Crosshair I/Q axes
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.beginPath();
+      ctx.moveTo(cx - radius, cy);
+      ctx.lineTo(cx + radius, cy);
+      ctx.moveTo(cx, cy - radius);
+      ctx.lineTo(cx, cy + radius);
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = "#8294b0";
+      ctx.font = '12px ui-monospace, "Cascadia Mono", Consolas, monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("Q", cx, cy - radius - 4);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("I", cx + radius + 5, cy);
+
+      if (!data || data.iq.length === 0) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "13px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("No recording loaded", cx, cy);
+        return false;
+      }
+
+      const iq = data.iq;
+      const n = iq.length / 2;
+      const scale = data.scale;
+      const stride = n > MAX_CONSTELLATION_POINTS ? Math.ceil(n / MAX_CONSTELLATION_POINTS) : 1;
+
+      // Soft outer cyan halo pass
+      ctx.fillStyle = "rgba(34, 211, 238, 0.16)";
+      ctx.beginPath();
+      for (let i = 0; i < n; i += stride) {
+        const x = cx + (iq[2 * i] / scale) * radius;
+        const y = cy - (iq[2 * i + 1] / scale) * radius;
+        ctx.rect(x - 1.7, y - 1.7, 3.4, 3.4);
+      }
+      ctx.fill();
+
+      // Bright cyan-white core pass
+      ctx.fillStyle = "rgba(207, 250, 254, 0.78)";
+      ctx.beginPath();
+      for (let i = 0; i < n; i += stride) {
+        const x = cx + (iq[2 * i] / scale) * radius;
+        const y = cy - (iq[2 * i + 1] / scale) * radius;
+        ctx.rect(x - 0.7, y - 0.7, 1.4, 1.4);
+      }
+      ctx.fill();
+
+      return stride > 1;
+    }
+
+    function drawChannelTrace(ctx, iq, channelOffset, n, w, midY, ampH, scale, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+
+      if (n <= w * 2) {
+        for (let i = 0; i < n; i++) {
+          const x = n === 1 ? w / 2 : (i / (n - 1)) * w;
+          const y = midY - (iq[2 * i + channelOffset] / scale) * ampH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        return false;
+      }
+
+      // Peak-preserving min/max envelope per pixel column
+      const bins = Math.max(1, Math.floor(w));
+      for (let b = 0; b < bins; b++) {
+        const start = Math.floor((b * n) / bins);
+        const end = Math.max(start + 1, Math.floor(((b + 1) * n) / bins));
+        let minVal = Infinity;
+        let maxVal = -Infinity;
+        for (let i = start; i < end; i++) {
+          const v = iq[2 * i + channelOffset];
+          if (v < minVal) minVal = v;
+          if (v > maxVal) maxVal = v;
+        }
+        const x = b + 0.5;
+        const yMin = midY - (minVal / scale) * ampH;
+        const yMax = midY - (maxVal / scale) * ampH;
+        ctx.moveTo(x, yMax);
+        ctx.lineTo(x, yMin === yMax ? yMax + 0.5 : yMin);
+      }
+      ctx.stroke();
+      return true;
+    }
+
+    function drawWaveform(data) {
+      const { ctx, w, h } = sizeCanvas(waveformCanvas);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0f182e";
+      ctx.fillRect(0, 0, w, h);
+
+      const laneH = h / 2;
+      const midI = laneH * 0.5;
+      const midQ = laneH * 1.5;
+      const ampH = laneH * 0.4;
+
+      // Subtle lane divider and zero-lines
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, laneH);
+      ctx.lineTo(w, laneH);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+      ctx.beginPath();
+      ctx.moveTo(0, midI);
+      ctx.lineTo(w, midI);
+      ctx.moveTo(0, midQ);
+      ctx.lineTo(w, midQ);
+      ctx.stroke();
+
+      if (!data || data.iq.length === 0) {
+        return false;
+      }
+
+      const iq = data.iq;
+      const n = iq.length / 2;
+
+      const downI = drawChannelTrace(ctx, iq, 0, n, w, midI, ampH, data.scale, "rgba(56, 189, 248, 0.85)");
+      const downQ = drawChannelTrace(ctx, iq, 1, n, w, midQ, ampH, data.scale, "rgba(245, 158, 11, 0.85)");
+      return downI || downQ;
+    }
+
+    function renderPlots() {
+      const constDownsampled = drawConstellation(currentPlotData);
+      const waveDownsampled = drawWaveform(currentPlotData);
+
+      if (!currentPlotData) {
+        scaleLabel.textContent = "Scale: \u2014";
+        downsampleNote.textContent = "";
+        return;
+      }
+
+      scaleLabel.textContent = `Scale: \u00b1${formatScale(currentPlotData.scale)}`;
+      const notes = [];
+      if (waveDownsampled) {
+        notes.push("waveform: min/max envelope");
+      }
+      if (constDownsampled) {
+        notes.push(`constellation: ${MAX_CONSTELLATION_POINTS.toLocaleString()} pts shown`);
+      }
+      downsampleNote.textContent = notes.join(" \u00b7 ");
+    }
+
+    function showRecording(summary, description, sourceLabel) {
+      const rawBytes = summary.iq;
+      const aligned = new Uint8Array(rawBytes.length);
+      aligned.set(rawBytes);
+      const iq = new Float32Array(aligned.buffer);
+      const scale = computeScale(iq);
+
+      currentPlotData = { iq, scale, sampleCount: summary.sample_count };
+      meaningText.textContent = description;
+      outSamples.textContent = summary.sample_count.toLocaleString();
+      outRate.textContent = formatRate(summary.sample_rate);
+      outDuration.textContent = formatDuration(summary.duration);
+      sourceNote.textContent = `${sourceLabel} \u00b7 ${summary.datatype}`;
+      constellationCanvas.setAttribute(
+        "aria-label",
+        `I/Q constellation plot of ${summary.sample_count.toLocaleString()} samples scaled to plus or minus ${formatScale(scale)}`
+      );
+      renderPlots();
+    }
+
+    function extractResult(proxy) {
+      const raw = proxy.toJs({ dict_converter: Object.fromEntries });
+      if (raw.ok && raw.iq && typeof raw.iq.length !== "number") {
+        raw.iq = new Uint8Array(raw.iq);
+      }
+      return raw;
+    }
+
+    function loadSample(name) {
+      clearError();
+      if (!ensureReady()) return;
+
+      let proxy = null;
+      try {
+        proxy = readSampleFn(name);
+        const result = extractResult(proxy);
+        if (!result.ok) {
+          showError(result.error);
+          return;
+        }
+        setActiveSampleButton(name);
+        showRecording(
+          result,
+          SAMPLE_DESCRIPTIONS[name],
+          `Synthetic sample (seed 42)`
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        showError(`Unexpected error while generating sample: ${message}`);
+      } finally {
+        if (proxy && typeof proxy.destroy === "function") {
+          proxy.destroy();
+        }
+      }
+    }
+
+    function loadUpload(metaText, dataBytes, metaName) {
+      let proxy = null;
+      try {
+        proxy = readUploadFn(metaText, dataBytes);
+        const result = extractResult(proxy);
+        if (!result.ok) {
+          showError(result.error);
+          return;
+        }
+        setActiveSampleButton(null);
+        showRecording(
+          result,
+          "Showing real I/Q samples decoded from your recording, auto-scaled to fit the plot.",
+          metaName
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        showError(`Unexpected error while reading recording: ${message}`);
+      } finally {
+        if (proxy && typeof proxy.destroy === "function") {
+          proxy.destroy();
+        }
+      }
+    }
+
+    function ensureReady() {
+      if (runtimeError) {
+        showError(`Could not start Signal Doctor in the browser: ${runtimeError}`);
+        return false;
+      }
+      if (!readUploadFn || !readSampleFn) {
+        showError("Python is still loading. Please wait a moment and try again.");
+        return false;
+      }
+      return true;
     }
 
     function loadScript(src) {
@@ -330,107 +920,86 @@
     }
 
     async function initPyodide() {
+      renderPlots();
       try {
         await loadScript(`${PYODIDE_BASE_URL}pyodide.js`);
-        loadingText.textContent = `Starting Python (${PYODIDE_VERSION}) and loading NumPy…`;
+        loadingText.textContent = `Starting Python (${PYODIDE_VERSION}) and loading NumPy\u2026`;
 
         const pyodide = await loadPyodide({ indexURL: PYODIDE_BASE_URL });
         await pyodide.loadPackage("numpy");
 
-        loadingText.textContent = "Loading Signal Doctor reader…";
-        const [initPy, readerPy] = await Promise.all([
+        loadingText.textContent = "Loading Signal Doctor modules\u2026";
+        const [initPy, readerPy, samplesPy] = await Promise.all([
           fetchTextFile("./signal_doctor/__init__.py"),
           fetchTextFile("./signal_doctor/reader.py"),
+          fetchTextFile("./signal_doctor/samples.py"),
         ]);
 
         pyodide.FS.mkdirTree("signal_doctor");
         pyodide.FS.writeFile("signal_doctor/__init__.py", initPy);
         pyodide.FS.writeFile("signal_doctor/reader.py", readerPy);
+        pyodide.FS.writeFile("signal_doctor/samples.py", samplesPy);
 
         await pyodide.runPythonAsync(`
+import numpy as np
 from signal_doctor.reader import read_sigmf_bytes
+from signal_doctor.samples import generate_sample_sigmf
 
 def _read_sigmf_for_browser(meta_text, data_bytes):
+    if not isinstance(data_bytes, (bytes, bytearray)):
+        data_bytes = bytes(data_bytes.to_py())
     try:
-        rec = read_sigmf_bytes(meta_text, bytes(data_bytes.to_py()))
+        rec = read_sigmf_bytes(meta_text, data_bytes)
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
+    iq_bytes = np.ascontiguousarray(rec.samples, dtype="<c8").view("<f4").tobytes()
     return {
         "ok": True,
         "sample_count": rec.sample_count,
         "sample_rate": rec.sample_rate,
         "duration": rec.duration,
         "datatype": rec.datatype,
+        "iq": iq_bytes,
     }
+
+def _read_sample_for_browser(name):
+    meta_text, data_bytes = generate_sample_sigmf(name)
+    return _read_sigmf_for_browser(meta_text, data_bytes)
 `);
 
-        runReader = pyodide.globals.get("_read_sigmf_for_browser");
+        readUploadFn = pyodide.globals.get("_read_sigmf_for_browser");
+        readSampleFn = pyodide.globals.get("_read_sample_for_browser");
         loadingPanel.hidden = true;
+        loadSample("clean_qpsk");
       } catch (err) {
         loadingPanel.hidden = true;
         runtimeError = err instanceof Error ? err.message : String(err);
+        meaningText.textContent = "Unable to start Python in the browser.";
         showError(`Could not start Signal Doctor in the browser: ${runtimeError}`);
       }
     }
 
-    function ensureReady() {
-      if (runtimeError) {
-        showError(`Could not start Signal Doctor in the browser: ${runtimeError}`);
-        return false;
-      }
-      if (!runReader) {
-        showError("Python is still loading. Please wait a moment and try again.");
-        return false;
-      }
-      return true;
+    for (const btn of sampleButtons) {
+      btn.addEventListener("click", () => {
+        loadSample(btn.dataset.sample);
+      });
     }
 
-    function readWithPython(metaText, dataBytes, label) {
-      let proxy = null;
-      try {
-        proxy = runReader(metaText, dataBytes);
-        const result = proxy.toJs({ dict_converter: Object.fromEntries });
-        if (!result.ok) {
-          showError(result.error);
-          return;
-        }
-        showResult(result, label);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        showError(`Unexpected error while reading recording: ${message}`);
-      } finally {
-        if (proxy && typeof proxy.destroy === "function") {
-          proxy.destroy();
-        }
-      }
-    }
-
-    metaInput.addEventListener("change", () => {
-      metaInput.removeAttribute("aria-invalid");
-    });
-
-    dataInput.addEventListener("change", () => {
-      dataInput.removeAttribute("aria-invalid");
-    });
+    metaInput.addEventListener("change", () => metaInput.removeAttribute("aria-invalid"));
+    dataInput.addEventListener("change", () => dataInput.removeAttribute("aria-invalid"));
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      clearMessages();
+      clearError();
 
-      if (!ensureReady()) {
-        return;
-      }
+      if (!ensureReady()) return;
 
       const metaFile = metaInput.files[0];
       const dataFile = dataInput.files[0];
 
       if (!metaFile || !dataFile) {
-        if (!metaFile) {
-          metaInput.setAttribute("aria-invalid", "true");
-        }
-        if (!dataFile) {
-          dataInput.setAttribute("aria-invalid", "true");
-        }
+        if (!metaFile) metaInput.setAttribute("aria-invalid", "true");
+        if (!dataFile) dataInput.setAttribute("aria-invalid", "true");
         if (!metaFile && !dataFile) {
           showError("Missing files: please choose both a .sigmf-meta file and a .sigmf-data file.");
           metaInput.focus();
@@ -463,27 +1032,12 @@ def _read_sigmf_for_browser(meta_text, data_bytes):
         return;
       }
 
-      readWithPython(metaText, dataBytes, `Recording summary (${metaFile.name})`);
+      loadUpload(metaText, dataBytes, metaFile.name);
     });
 
-    document.getElementById("sample-btn").addEventListener("click", () => {
-      clearMessages();
-
-      if (!ensureReady()) {
-        return;
-      }
-
-      const sampleMeta = JSON.stringify({
-        global: {
-          "core:datatype": "cf32_le",
-          "core:sample_rate": 8.0,
-        },
-      });
-      const sampleFloats = new Float32Array([0.5, -0.5, 1.0, 0.0, -0.25, 0.25, 0.0, -1.0]);
-      const sampleBytes = new Uint8Array(sampleFloats.buffer);
-
-      readWithPython(sampleMeta, sampleBytes, "Sample recording summary (cf32_le)");
-    });
+    const resizeObserver = new ResizeObserver(() => renderPlots());
+    resizeObserver.observe(constellationCanvas.parentElement);
+    resizeObserver.observe(waveformCanvas.parentElement);
 
     initPyodide();
   </script>
