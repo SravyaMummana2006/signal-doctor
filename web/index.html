@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal Doctor — SigMF Reader</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --text: #16181d;
+      --muted: #4b5563;
+      --border: #6b7280;
+      --subtle-border: #d1d5db;
+      --accent: #0b57d0;
+      --accent-text: #ffffff;
+      --error-bg: #fef2f2;
+      --error-border: #b91c1c;
+      --error-text: #991b1b;
+      --ok-bg: #f0fdf4;
+      --ok-border: #15803d;
+      --ok-text: #166534;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318;
+        --surface: #1b1f27;
+        --text: #f3f4f6;
+        --muted: #cbd5e1;
+        --border: #94a3b8;
+        --subtle-border: #334155;
+        --accent: #60a5fa;
+        --accent-text: #0f172a;
+        --error-bg: #2a1215;
+        --error-border: #f87171;
+        --error-text: #fecaca;
+        --ok-bg: #0f2419;
+        --ok-border: #4ade80;
+        --ok-text: #bbf7d0;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    main {
+      max-inline-size: 40rem;
+      margin-inline: auto;
+      padding: 2rem 1.25rem;
+    }
+
+    h1 {
+      margin-block: 0 0.25rem;
+      font-size: 1.75rem;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin-block: 0 1.5rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--subtle-border);
+      border-radius: 0.5rem;
+      padding: 1.25rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .loading-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .loading-panel[hidden] {
+      display: none;
+    }
+
+    progress {
+      inline-size: 100%;
+      block-size: 0.75rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      margin-block-end: 1rem;
+    }
+
+    label {
+      font-weight: 600;
+    }
+
+    input[type="file"] {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-block-size: 48px;
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 0.375rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    input[type="file"][aria-invalid="true"] {
+      border-color: var(--error-border);
+      border-width: 2px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-block-start: 0.5rem;
+    }
+
+    button {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      font-weight: 600;
+      min-block-size: 48px;
+      padding: 0.6rem 1.1rem;
+      border-radius: 0.375rem;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    button[type="submit"] {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    button[type="button"] {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    :where(input, button):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (pointer: coarse) {
+      input[type="file"],
+      button {
+        min-block-size: 52px;
+      }
+    }
+
+    .message {
+      border-radius: 0.5rem;
+      padding: 1rem 1.25rem;
+      border: 1px solid transparent;
+    }
+
+    .message[hidden] {
+      display: none;
+    }
+
+    .message.error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .message.result {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .message h2 {
+      margin-block: 0 0.5rem;
+      font-size: 1.125rem;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.35rem 1rem;
+      margin: 0;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Signal Doctor</h1>
+    <p class="subtitle">
+      Read a single-channel SigMF recording (<code>cf32_le</code> or <code>ci16_le</code>)
+      entirely in your browser using Python and NumPy.
+    </p>
+
+    <section id="loading-panel" class="card loading-panel" aria-label="Runtime status">
+      <p id="loading-text">Loading Python runtime (Pyodide v314.0.8) and NumPy&hellip;</p>
+      <progress id="loading-progress" aria-label="Loading Python runtime"></progress>
+    </section>
+
+    <form id="sigmf-form" class="card" novalidate aria-labelledby="form-heading">
+      <h2 id="form-heading" style="margin-block: 0 1rem; font-size: 1.125rem;">Load a SigMF recording</h2>
+
+      <div class="field">
+        <label for="meta-file">Metadata file (.sigmf-meta)</label>
+        <input id="meta-file" name="meta-file" type="file" accept=".sigmf-meta,application/json">
+      </div>
+
+      <div class="field">
+        <label for="data-file">Data file (.sigmf-data)</label>
+        <input id="data-file" name="data-file" type="file" accept=".sigmf-data,application/octet-stream">
+      </div>
+
+      <div class="actions">
+        <button id="read-btn" type="submit">Read recording</button>
+        <button id="sample-btn" type="button">Try a sample</button>
+      </div>
+    </form>
+
+    <div id="error-box" class="message error" role="alert" hidden>
+      <h2>Error</h2>
+      <p id="error-text" style="margin: 0;"></p>
+    </div>
+
+    <div id="result-box" class="message result" role="status" aria-live="polite" hidden>
+      <h2 id="result-heading">Recording summary</h2>
+      <dl>
+        <dt>Samples</dt>
+        <dd id="out-samples"></dd>
+        <dt>Sample rate</dt>
+        <dd id="out-rate"></dd>
+        <dt>Duration</dt>
+        <dd id="out-duration"></dd>
+      </dl>
+    </div>
+  </main>
+
+  <script>
+    const PYODIDE_VERSION = "v314.0.8";
+    const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/${PYODIDE_VERSION}/full/`;
+
+    const loadingPanel = document.getElementById("loading-panel");
+    const loadingText = document.getElementById("loading-text");
+    const form = document.getElementById("sigmf-form");
+    const metaInput = document.getElementById("meta-file");
+    const dataInput = document.getElementById("data-file");
+    const errorBox = document.getElementById("error-box");
+    const errorText = document.getElementById("error-text");
+    const resultBox = document.getElementById("result-box");
+    const resultHeading = document.getElementById("result-heading");
+    const outSamples = document.getElementById("out-samples");
+    const outRate = document.getElementById("out-rate");
+    const outDuration = document.getElementById("out-duration");
+
+    let runReader = null;
+    let runtimeError = null;
+
+    function clearMessages() {
+      errorBox.hidden = true;
+      errorText.textContent = "";
+      resultBox.hidden = true;
+      metaInput.removeAttribute("aria-invalid");
+      dataInput.removeAttribute("aria-invalid");
+    }
+
+    function showError(message) {
+      resultBox.hidden = true;
+      errorText.textContent = message;
+      errorBox.hidden = false;
+    }
+
+    function showResult(summary, label) {
+      errorBox.hidden = true;
+      resultHeading.textContent = label;
+      outSamples.textContent = String(summary.sample_count);
+      outRate.textContent = `${summary.sample_rate} Hz`;
+      outDuration.textContent = `${summary.duration} s`;
+      resultBox.hidden = false;
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.async = true;
+        script.addEventListener("load", () => resolve());
+        script.addEventListener("error", () => {
+          reject(
+            new Error(
+              `Failed to load Pyodide (${PYODIDE_VERSION}) from ${src}. Check your internet connection or try reloading the page.`
+            )
+          );
+        });
+        document.head.appendChild(script);
+      });
+    }
+
+    async function fetchTextFile(path) {
+      const response = await fetch(path);
+      if (!response.ok) {
+        throw new Error(
+          `Failed to load Python module ${path} (HTTP ${response.status}). Make sure the site is built with src/signal_doctor/.`
+        );
+      }
+      return response.text();
+    }
+
+    async function initPyodide() {
+      try {
+        await loadScript(`${PYODIDE_BASE_URL}pyodide.js`);
+        loadingText.textContent = `Starting Python (${PYODIDE_VERSION}) and loading NumPy…`;
+
+        const pyodide = await loadPyodide({ indexURL: PYODIDE_BASE_URL });
+        await pyodide.loadPackage("numpy");
+
+        loadingText.textContent = "Loading Signal Doctor reader…";
+        const [initPy, readerPy] = await Promise.all([
+          fetchTextFile("./signal_doctor/__init__.py"),
+          fetchTextFile("./signal_doctor/reader.py"),
+        ]);
+
+        pyodide.FS.mkdirTree("signal_doctor");
+        pyodide.FS.writeFile("signal_doctor/__init__.py", initPy);
+        pyodide.FS.writeFile("signal_doctor/reader.py", readerPy);
+
+        await pyodide.runPythonAsync(`
+from signal_doctor.reader import read_sigmf_bytes
+
+def _read_sigmf_for_browser(meta_text, data_bytes):
+    try:
+        rec = read_sigmf_bytes(meta_text, bytes(data_bytes.to_py()))
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {
+        "ok": True,
+        "sample_count": rec.sample_count,
+        "sample_rate": rec.sample_rate,
+        "duration": rec.duration,
+        "datatype": rec.datatype,
+    }
+`);
+
+        runReader = pyodide.globals.get("_read_sigmf_for_browser");
+        loadingPanel.hidden = true;
+      } catch (err) {
+        loadingPanel.hidden = true;
+        runtimeError = err instanceof Error ? err.message : String(err);
+        showError(`Could not start Signal Doctor in the browser: ${runtimeError}`);
+      }
+    }
+
+    function ensureReady() {
+      if (runtimeError) {
+        showError(`Could not start Signal Doctor in the browser: ${runtimeError}`);
+        return false;
+      }
+      if (!runReader) {
+        showError("Python is still loading. Please wait a moment and try again.");
+        return false;
+      }
+      return true;
+    }
+
+    function readWithPython(metaText, dataBytes, label) {
+      let proxy = null;
+      try {
+        proxy = runReader(metaText, dataBytes);
+        const result = proxy.toJs({ dict_converter: Object.fromEntries });
+        if (!result.ok) {
+          showError(result.error);
+          return;
+        }
+        showResult(result, label);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        showError(`Unexpected error while reading recording: ${message}`);
+      } finally {
+        if (proxy && typeof proxy.destroy === "function") {
+          proxy.destroy();
+        }
+      }
+    }
+
+    metaInput.addEventListener("change", () => {
+      metaInput.removeAttribute("aria-invalid");
+    });
+
+    dataInput.addEventListener("change", () => {
+      dataInput.removeAttribute("aria-invalid");
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearMessages();
+
+      if (!ensureReady()) {
+        return;
+      }
+
+      const metaFile = metaInput.files[0];
+      const dataFile = dataInput.files[0];
+
+      if (!metaFile || !dataFile) {
+        if (!metaFile) {
+          metaInput.setAttribute("aria-invalid", "true");
+        }
+        if (!dataFile) {
+          dataInput.setAttribute("aria-invalid", "true");
+        }
+        if (!metaFile && !dataFile) {
+          showError("Missing files: please choose both a .sigmf-meta file and a .sigmf-data file.");
+          metaInput.focus();
+        } else if (!metaFile) {
+          showError("Missing .sigmf-meta file. Please select the metadata file.");
+          metaInput.focus();
+        } else {
+          showError("Missing .sigmf-data file. Please select the data file.");
+          dataInput.focus();
+        }
+        return;
+      }
+
+      let metaText;
+      let dataBytes;
+      try {
+        const metaBuffer = await metaFile.arrayBuffer();
+        metaText = new TextDecoder("utf-8", { fatal: true }).decode(metaBuffer);
+      } catch {
+        metaInput.setAttribute("aria-invalid", "true");
+        showError(`SigMF metadata file is not valid UTF-8: ${metaFile.name}`);
+        return;
+      }
+
+      try {
+        dataBytes = new Uint8Array(await dataFile.arrayBuffer());
+      } catch {
+        dataInput.setAttribute("aria-invalid", "true");
+        showError(`Could not read data file: ${dataFile.name}`);
+        return;
+      }
+
+      readWithPython(metaText, dataBytes, `Recording summary (${metaFile.name})`);
+    });
+
+    document.getElementById("sample-btn").addEventListener("click", () => {
+      clearMessages();
+
+      if (!ensureReady()) {
+        return;
+      }
+
+      const sampleMeta = JSON.stringify({
+        global: {
+          "core:datatype": "cf32_le",
+          "core:sample_rate": 8.0,
+        },
+      });
+      const sampleFloats = new Float32Array([0.5, -0.5, 1.0, 0.0, -0.25, 0.25, 0.0, -1.0]);
+      const sampleBytes = new Uint8Array(sampleFloats.buffer);
+
+      readWithPython(sampleMeta, sampleBytes, "Sample recording summary (cf32_le)");
+    });
+
+    initPyodide();
+  </script>
+</body>
+</html>
